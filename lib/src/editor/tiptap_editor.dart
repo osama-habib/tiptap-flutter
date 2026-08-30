@@ -167,6 +167,22 @@ class _TiptapEditorState extends State<TiptapEditor> {
   /// cursor/highlight positioning.
   final PositionRegistry _positionRegistry = PositionRegistry();
 
+  /// Drives the document [SingleChildScrollView] so a programmatic selection
+  /// (e.g. restoring a block selection when a canvas is opened from a chat
+  /// mention) can be scrolled into view. Without this the scroll view creates
+  /// its own controller we could never reach, and an off-screen selection
+  /// would stay off-screen — its highlight and toolbar clipped away.
+  final ScrollController _scrollController = ScrollController();
+
+  /// Marks the scroll viewport's RenderBox so [_ensureSelectionVisible] can
+  /// convert a global caret offset into viewport-local space.
+  final GlobalKey _scrollViewKey = GlobalKey();
+
+  /// Ticked on every scroll notification to repaint the selection overlay in
+  /// lockstep with the scroll (its highlight is painted from live registry
+  /// offsets, which move as the document scrolls).
+  final ValueNotifier<int> _selectionRepaintTick = ValueNotifier<int>(0);
+
   /// Whether the editor currently has logical focus for cursor blinking
   /// and keyboard input.
   bool _hasFocus = false;
@@ -337,6 +353,19 @@ class _TiptapEditorState extends State<TiptapEditor> {
           }
         });
 
+        /// A non-empty range selection arriving while no local gesture is in
+        /// flight is a programmatic selection (an external setTextSelection —
+        /// e.g. restoring a block selection on canvas open). The engine moves
+        /// the selection but not the viewport, so scroll it into view. A
+        /// gesture-driven selection is already where the finger is; the margin
+        /// check inside makes that path a no-op regardless.
+        if (_draggingStartHandle == null &&
+            !_longPressActive &&
+            state.selection != null &&
+            !state.selection!.empty) {
+          _ensureSelectionVisible();
+        }
+
         /// Pair this state-driven repaint with the oldest pending keystroke.
         /// The tracker schedules the post-frame callback so T1 is taken after
         /// the rebuild this state produced has actually painted.
@@ -368,6 +397,8 @@ class _TiptapEditorState extends State<TiptapEditor> {
     _inputHandler.dispose();
     _focusNode.dispose();
     _chromeGeometry.dispose();
+    _scrollController.dispose();
+    _selectionRepaintTick.dispose();
     super.dispose();
   }
 
@@ -832,6 +863,90 @@ class _TiptapEditorState extends State<TiptapEditor> {
   }
 
   // ---------------------------------------------------------------------------
+  // Selection scroll-into-view
+  // ---------------------------------------------------------------------------
+
+  /// Scrolls the document so the current selection's start is on-screen.
+  ///
+  /// Called when a *programmatic* selection lands (see the editorStateStream
+  /// listener) — the engine sets the selection but never moves the Flutter
+  /// viewport, so a block below the fold, or above it, would be selected while
+  /// staying invisible. The registry gives the caret's global offset; that is
+  /// converted to the scroll viewport's local space and, only when it falls
+  /// outside a small margin, animated into view. On-screen selections fall
+  /// inside the margin and no-op, so this is safe to call after any selection.
+  ///
+  /// Post-frame because the registry's pixel lookups need the frame's layout
+  /// pass — the document renderer rebuilds its RenderParagraphs each build.
+  void _ensureSelectionVisible({int attempt = 0}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+
+      final sel = _effectiveSelection;
+      if (sel == null || sel.empty) return;
+
+      // Resolve the selection's pixel offset. A block-granular selection has
+      // its endpoints ON block boundaries, which the registry maps into the
+      // 1-position gaps between consecutive blocks (block N ends at p, block
+      // N+1 starts at p+2) — globalOffsetFromPosition returns null for every
+      // such boundary even though the selection is perfectly valid. So scan
+      // positions from the start of the range inward until one lands inside a
+      // registered block; that position (the first real content of the
+      // selection) is the scroll anchor.
+      int? resolvedPos;
+      Offset? caretGlobal;
+      for (int pos = sel.from; pos <= sel.to; pos++) {
+        final o = _positionRegistry.globalOffsetFromPosition(pos);
+        if (o != null) {
+          resolvedPos = pos;
+          caretGlobal = o;
+          break;
+        }
+      }
+      if (caretGlobal == null || resolvedPos == null) {
+        // No position in the range is registered yet — the block may not be
+        // laid out on this frame. Retry across a few frames before giving up.
+        if (attempt < 12) {
+          _ensureSelectionVisible(attempt: attempt + 1);
+        }
+        return;
+      }
+
+      final box = _scrollViewKey.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached) return;
+
+      final localTop = box.globalToLocal(caretGlobal).dy;
+      final caretHeight =
+          _positionRegistry.caretHeightAtPosition(resolvedPos) ?? 20.0;
+      final viewportHeight = box.size.height;
+
+      // Keep the selection off the very edges: a comfortable gap above when
+      // scrolling up to it, and clear of the bottom composer/toolbar below.
+      const topMargin = 96.0;
+      const bottomMargin = 96.0;
+
+      final position = _scrollController.position;
+      double? target;
+      if (localTop < topMargin) {
+        target = position.pixels + localTop - topMargin;
+      } else if (localTop + caretHeight > viewportHeight - bottomMargin) {
+        target =
+            position.pixels + (localTop + caretHeight) - (viewportHeight - bottomMargin);
+      }
+      if (target == null) return;
+
+      target = target.clamp(position.minScrollExtent, position.maxScrollExtent);
+      if ((target - position.pixels).abs() < 1.0) return;
+
+      _scrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Selection chrome geometry
   // ---------------------------------------------------------------------------
 
@@ -1069,12 +1184,19 @@ class _TiptapEditorState extends State<TiptapEditor> {
           if (hasRangeSelection) {
             _scheduleChromeGeometryUpdate();
           }
+          // Repaint the selection highlight/cursor every scroll frame: the
+          // painter reads live registry offsets that move with the scroll, but
+          // nothing rebuilds it otherwise, so without this the highlight
+          // freezes at stale screen coordinates and drifts off the text.
+          _selectionRepaintTick.value++;
           return false;
         },
         child: Stack(
           key: _overlayStackKey,
           children: [
             SingleChildScrollView(
+              key: _scrollViewKey,
+              controller: _scrollController,
               padding: widget.padding,
               keyboardDismissBehavior: widget.keyboardDismissBehavior,
               child: DocumentRenderer(
@@ -1092,6 +1214,7 @@ class _TiptapEditorState extends State<TiptapEditor> {
                   selection: effectiveSelection,
                   registry: _positionRegistry,
                   hasFocus: _hasFocus,
+                  repaint: _selectionRepaintTick,
                 ),
               ),
             ),

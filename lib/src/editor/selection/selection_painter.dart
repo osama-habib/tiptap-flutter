@@ -34,6 +34,13 @@ class EditorSelectionOverlay extends StatefulWidget {
   /// The color used for selection highlight rectangles.
   final Color selectionColor;
 
+  /// Repaints the overlay when it notifies — without a widget rebuild or a
+  /// selection change. The painter reads the registry's pixel offsets, which
+  /// move as the document scrolls, but nothing else here changes on a scroll;
+  /// drive this from the scroll notifications so the highlight tracks the text
+  /// instead of freezing at stale screen coordinates.
+  final Listenable? repaint;
+
   const EditorSelectionOverlay({
     super.key,
     required this.selection,
@@ -41,6 +48,7 @@ class EditorSelectionOverlay extends StatefulWidget {
     this.hasFocus = true,
     this.cursorColor = const Color(0xFF1A73E8),
     this.selectionColor = const Color(0x401A73E8),
+    this.repaint,
   });
 
   @override
@@ -127,6 +135,7 @@ class _EditorSelectionOverlayState extends State<EditorSelectionOverlay>
         cursorColor: widget.cursorColor,
         selectionColor: widget.selectionColor,
         parentContext: context,
+        repaint: widget.repaint,
       ),
     );
   }
@@ -155,6 +164,7 @@ class _SelectionPainter extends CustomPainter {
     required this.cursorColor,
     required this.selectionColor,
     required this.parentContext,
+    super.repaint,
   });
 
   @override
