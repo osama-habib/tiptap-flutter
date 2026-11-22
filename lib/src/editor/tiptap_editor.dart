@@ -57,6 +57,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show kDoubleTapSlop, kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -253,6 +254,19 @@ class _TiptapEditorState extends State<TiptapEditor> {
   /// The word selected at long-press start, kept as the gesture's anchor:
   /// dragging extends the selection word-by-word away from this word.
   WordRange? _longPressAnchorWord;
+
+  /// The last single tap, to recognise a second tap on the same spot as a
+  /// double tap (select the word) without delaying every single tap by the
+  /// double-tap timeout, the way a native text field does.
+  DateTime? _lastTapTime;
+  Offset? _lastTapPosition;
+
+  /// During a handle drag: from the finger to the middle of the dragged
+  /// endpoint's line, captured at drag start. The finger holds the handle
+  /// below the text, so resolving the finger itself would put the endpoint
+  /// on the next line the moment the drag starts (the "jump"). Every update
+  /// resolves `finger + offset` instead, as native selection handles do.
+  Offset _dragTouchOffset = Offset.zero;
 
   /// Key on the overlay Stack, used to convert the registry's global pixel
   /// coordinates into the Stack's local space for positioning handles, the
@@ -638,6 +652,11 @@ class _TiptapEditorState extends State<TiptapEditor> {
 
     _gainFocus();
 
+    if (_isSecondTap(details.globalPosition)) {
+      _selectWordAt(details.globalPosition);
+      return;
+    }
+
     /// A tap dismisses any active selection chrome and drops a stale preview;
     /// the engine's selection collapses through the setTextSelection below.
     if (_previewSelection != null || _toolbarVisible) {
@@ -683,6 +702,34 @@ class _TiptapEditorState extends State<TiptapEditor> {
         widget.controller.setTextSelection(positionToSend);
       }
     });
+  }
+
+  /// Whether this tap is the second of a double tap: within the platform's
+  /// double-tap time and distance of the previous one. Records the tap
+  /// otherwise; a double tap clears the record so a third tap starts over.
+  bool _isSecondTap(Offset globalPosition) {
+    final now = DateTime.now();
+    final lastTime = _lastTapTime;
+    final lastPosition = _lastTapPosition;
+    final isSecond = lastTime != null &&
+        lastPosition != null &&
+        now.difference(lastTime) <= kDoubleTapTimeout &&
+        (globalPosition - lastPosition).distance <= kDoubleTapSlop;
+    _lastTapTime = isSecond ? null : now;
+    _lastTapPosition = isSecond ? null : globalPosition;
+    return isSecond;
+  }
+
+  /// Double tap: select the word under the finger and show the toolbar, as a
+  /// long press that does not move does.
+  void _selectWordAt(Offset globalPosition) {
+    final word = _positionRegistry.wordRangeAtGlobalOffset(globalPosition);
+    if (word == null || word.from == word.to) return;
+    setState(() {
+      _previewSelection = _buildPreviewSelection(word.from, word.to);
+      _toolbarVisible = true;
+    });
+    _commitSelection(word.from, word.to);
   }
 
   // ---------------------------------------------------------------------------
@@ -770,12 +817,20 @@ class _TiptapEditorState extends State<TiptapEditor> {
     final sel = _effectiveSelection;
     if (sel == null || sel.empty) return;
 
+    final movingPos = isStartHandle ? sel.from : sel.to;
+    final lineTop = _positionRegistry.globalOffsetFromPosition(movingPos);
+    final lineHeight = _positionRegistry.caretHeightAtPosition(movingPos);
+    _dragTouchOffset = lineTop != null && lineHeight != null
+        ? lineTop + Offset(0, lineHeight / 2) - globalPosition
+        : Offset.zero;
+
     setState(() {
       _draggingStartHandle = isStartHandle;
       _dragFixedPos = isStartHandle ? sel.to : sel.from;
-      _dragMovingPos = isStartHandle ? sel.from : sel.to;
+      _dragMovingPos = movingPos;
       _toolbarVisible = false;
-      _magnifierFocalPoint = _globalToOverlayLocal(globalPosition);
+      _magnifierFocalPoint =
+          _globalToOverlayLocal(globalPosition + _dragTouchOffset);
     });
   }
 
@@ -786,10 +841,11 @@ class _TiptapEditorState extends State<TiptapEditor> {
   void _onHandleDragUpdate(bool isStartHandle, Offset globalPosition) {
     if (_draggingStartHandle == null) return;
 
-    final pos = _positionRegistry.positionFromGlobalOffset(globalPosition);
+    final target = globalPosition + _dragTouchOffset;
+    final pos = _positionRegistry.positionFromGlobalOffset(target);
 
     setState(() {
-      _magnifierFocalPoint = _globalToOverlayLocal(globalPosition);
+      _magnifierFocalPoint = _globalToOverlayLocal(target);
       if (pos != null && _dragFixedPos != null) {
         _dragMovingPos = pos;
         _previewSelection = _buildPreviewSelection(_dragFixedPos!, pos);
@@ -997,6 +1053,12 @@ class _TiptapEditorState extends State<TiptapEditor> {
       startCaretHeight: startHeight,
       endTop: _globalToOverlayLocal(endTopGlobal),
       endCaretHeight: endHeight,
+      startDirection:
+          _positionRegistry.textDirectionAtPosition(sel.from) ??
+              TextDirection.ltr,
+      endDirection:
+          _positionRegistry.textDirectionAtPosition(sel.to, before: true) ??
+              TextDirection.ltr,
     );
   }
 

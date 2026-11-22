@@ -73,11 +73,19 @@ class SelectionChromeGeometry {
   /// Caret line height at the selection's to position.
   final double endCaretHeight;
 
+  /// Direction of the text at the selection's start and end. In RTL text
+  /// the start of a selection is on its right, so its handle points the
+  /// other way (see [EditorSelectionHandles]).
+  final TextDirection startDirection;
+  final TextDirection endDirection;
+
   const SelectionChromeGeometry({
     required this.startTop,
     required this.startCaretHeight,
     required this.endTop,
     required this.endCaretHeight,
+    this.startDirection = TextDirection.ltr,
+    this.endDirection = TextDirection.ltr,
   });
 
   /// The selection's start endpoint: the bottom of the caret at from.
@@ -94,12 +102,14 @@ class SelectionChromeGeometry {
         other.startTop == startTop &&
         other.startCaretHeight == startCaretHeight &&
         other.endTop == endTop &&
-        other.endCaretHeight == endCaretHeight;
+        other.endCaretHeight == endCaretHeight &&
+        other.startDirection == startDirection &&
+        other.endDirection == endDirection;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(startTop, startCaretHeight, endTop, endCaretHeight);
+  int get hashCode => Object.hash(startTop, startCaretHeight, endTop,
+      endCaretHeight, startDirection, endDirection);
 
   @override
   String toString() =>
@@ -170,8 +180,9 @@ typedef HandleDragCallback =
 /// the supplied [SelectionChromeGeometry]; this widget performs no text
 /// layout queries of its own (see the file header for why).
 ///
-/// Handle direction currently assumes LTR text: the start handle gets the
-/// left type and the end handle the right type. RTL support is a follow-up.
+/// Handle direction follows the text at each endpoint, as Flutter's own
+/// selection overlay does: in LTR text the start handle is the left type and
+/// the end handle the right type; in RTL text (Arabic) the two swap.
 class EditorSelectionHandles extends StatelessWidget {
   /// The endpoint geometry to render handles at, in the overlay Stack's
   /// local coordinate space.
@@ -203,7 +214,9 @@ class EditorSelectionHandles extends StatelessWidget {
             isStartHandle: true,
             endpoint: geometry.startEndpoint,
             caretHeight: geometry.startCaretHeight,
-            type: TextSelectionHandleType.left,
+            type: geometry.startDirection == TextDirection.rtl
+                ? TextSelectionHandleType.right
+                : TextSelectionHandleType.left,
           ),
           _buildHandle(
             context: context,
@@ -211,7 +224,9 @@ class EditorSelectionHandles extends StatelessWidget {
             isStartHandle: false,
             endpoint: geometry.endEndpoint,
             caretHeight: geometry.endCaretHeight,
-            type: TextSelectionHandleType.right,
+            type: geometry.endDirection == TextDirection.rtl
+                ? TextSelectionHandleType.left
+                : TextSelectionHandleType.right,
           ),
         ],
       ),

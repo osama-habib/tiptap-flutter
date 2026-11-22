@@ -408,6 +408,31 @@ class PositionRegistry {
     return caretHeight;
   }
 
+  /// The direction of the text at a ProseMirror document position: of the
+  /// character after it, or with [before] of the character before it (a
+  /// selection's end sits after its last character). Mixed Arabic and
+  /// English text gets each run's own direction; an empty block, or a
+  /// position at a block's edge with no such character, gets the paragraph's.
+  ///
+  /// Null when the position is in no laid-out block.
+  TextDirection? textDirectionAtPosition(int docPos, {bool before = false}) {
+    final block = _blockForPosition(docPos);
+    if (block == null) return null;
+
+    final rp = block.renderParagraph;
+    if (rp == null || !rp.attached || !rp.hasSize) return null;
+
+    final offset = block.posToLocalOffset(docPos);
+    if (offset == null) return rp.textDirection;
+
+    final start = before ? offset - 1 : offset;
+    if (start < 0) return rp.textDirection;
+    final boxes = rp.getBoxesForSelection(
+      TextSelection(baseOffset: start, extentOffset: start + 1),
+    );
+    return boxes.isEmpty ? rp.textDirection : boxes.first.direction;
+  }
+
   /// Find the registered block that contains a given ProseMirror position.
   /// The block's pos/end values are in the serializer's coordinate space
   /// (1 higher than actual ProseMirror positions), so we adjust the
