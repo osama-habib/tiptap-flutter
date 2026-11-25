@@ -6,6 +6,8 @@
 // coordinates. It supports both collapsed selections (cursor) and range
 // selections (highlighted rectangles).
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../engine/protocol_types.dart';
@@ -55,10 +57,18 @@ class EditorSelectionOverlay extends StatefulWidget {
   State<EditorSelectionOverlay> createState() => _EditorSelectionOverlayState();
 }
 
-class _EditorSelectionOverlayState extends State<EditorSelectionOverlay>
-    with SingleTickerProviderStateMixin {
-  /// Animation controller for the cursor blink effect.
-  late AnimationController _blinkController;
+class _EditorSelectionOverlayState extends State<EditorSelectionOverlay> {
+  /// Half a blink: how long the caret stays shown, then hidden.
+  static const Duration _blinkHalfPeriod = Duration(milliseconds: 500);
+
+  /// Toggles the caret while the editor has focus; null otherwise.
+  ///
+  /// A timer, not an AnimationController: a running controller asks for a
+  /// frame on every vsync (120 a second on a ProMotion screen) although the
+  /// caret only changes twice a second, and it ran even without focus, so an
+  /// idle, unfocused editor kept the whole screen redrawing. With a timer an
+  /// unfocused editor draws nothing and a focused one two frames a second.
+  Timer? _blinkTimer;
 
   /// Whether the cursor is currently visible in the blink cycle.
   bool _cursorVisible = true;
@@ -66,62 +76,45 @@ class _EditorSelectionOverlayState extends State<EditorSelectionOverlay>
   @override
   void initState() {
     super.initState();
-    _blinkController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-    _blinkController.addStatusListener(_onBlinkStatus);
-    _startBlinking();
+    if (widget.hasFocus) _startBlinking();
   }
 
   @override
   void didUpdateWidget(EditorSelectionOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    /// Reset the blink cycle when the selection changes so the cursor
-    /// is immediately visible at its new position.
-    if (oldWidget.selection != widget.selection) {
-      _resetBlink();
-    }
     if (oldWidget.hasFocus != widget.hasFocus) {
       if (widget.hasFocus) {
         _startBlinking();
       } else {
         _stopBlinking();
       }
+    } else if (oldWidget.selection != widget.selection && widget.hasFocus) {
+      /// Reset the blink cycle when the selection changes so the cursor
+      /// is immediately visible at its new position.
+      _startBlinking();
     }
   }
 
-  void _onBlinkStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) {
-      setState(() {
-        _cursorVisible = !_cursorVisible;
-      });
-      _blinkController.forward(from: 0);
-    }
-  }
-
+  /// Shows the caret now and starts a fresh blink cycle.
   void _startBlinking() {
+    _blinkTimer?.cancel();
     _cursorVisible = true;
-    _blinkController.forward(from: 0);
+    _blinkTimer = Timer.periodic(_blinkHalfPeriod, (_) {
+      if (!mounted) return;
+      setState(() => _cursorVisible = !_cursorVisible);
+    });
   }
 
   void _stopBlinking() {
-    _blinkController.stop();
+    _blinkTimer?.cancel();
+    _blinkTimer = null;
     _cursorVisible = false;
-  }
-
-  void _resetBlink() {
-    _blinkController.stop();
-    setState(() {
-      _cursorVisible = true;
-    });
-    _blinkController.forward(from: 0);
   }
 
   @override
   void dispose() {
-    _blinkController.dispose();
+    _blinkTimer?.cancel();
     super.dispose();
   }
 
