@@ -15,6 +15,7 @@
 // into a delete followed by an insert on the handler side, keeping the callback
 // surface minimal and the editor widget free of delta-specific logic.
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 
 /// Callback signatures for translating input events into engine commands.
@@ -299,6 +300,8 @@ class TextInputHandler implements DeltaTextInputClient {
   // ---------------------------------------------------------------------------
 
   void _log(String message) {
+    // Debug builds only: it printed on every keystroke in profile/release.
+    if (!kDebugMode) return;
     // ignore: avoid_print
     print('[TextInputHandler] $message');
   }

@@ -13,6 +13,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
@@ -151,7 +152,11 @@ class TiptapBridge {
   Stream<ExtensionEvent> get extensionEventStream =>
       _extensionEventController.stream;
 
-  /// Log of all messages sent and received, for the debug panel in the PoC UI.
+  // How many of the latest messages [log] keeps.
+  static const _maxLogEntries = 500;
+
+  /// Log of the latest messages sent and received, for the debug panel in the
+  /// PoC UI.
   final List<BridgeLogEntry> _log = [];
   List<BridgeLogEntry> get log => List.unmodifiable(_log);
 
@@ -1238,13 +1243,20 @@ class TiptapBridge {
       message: message,
     );
     _log.add(entry);
+    // Keep the latest entries only: a long session added every message (the
+    // whole document's JSON among them) for as long as the editor lived.
+    if (_log.length > _maxLogEntries) {
+      _log.removeRange(0, _log.length - _maxLogEntries);
+    }
     // Guard against logging during/after dispose: dispose() closes this
     // controller, and any late bridge activity would otherwise "add after
     // close" and throw during widget-tree finalization.
     if (!_logController.isClosed) _logController.add(entry);
 
-    /// Print to console (visible in `flutter run` terminal / adb logcat)
-    /// so logs can be easily copied and shared.
+    // Print to console (visible in `flutter run` terminal / adb logcat) so
+    // logs can be easily copied and shared; debug builds only: in profile
+    // and release it printed the whole document's JSON on every change.
+    if (!kDebugMode) return;
     final timeStr =
         '${entry.timestamp.hour.toString().padLeft(2, '0')}:'
         '${entry.timestamp.minute.toString().padLeft(2, '0')}:'

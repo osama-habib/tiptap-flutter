@@ -30,6 +30,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../../engine/protocol_types.dart';
@@ -200,5 +201,5 @@ TextStyle _baseTextStyle = _defaultBaseTextStyle;
 /// custom callback.
 void _onLinkTap(String url) {
   // ignore: avoid_print
-  print('[TiptapEditor] Link tapped: $url');
+  if (kDebugMode) print('[TiptapEditor] Link tapped: $url');
 }
