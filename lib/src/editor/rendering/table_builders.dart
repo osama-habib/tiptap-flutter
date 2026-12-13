@@ -20,17 +20,14 @@
 
 part of 'document_renderer.dart';
 
-/// Border colour for table cells.
-///
-/// A single flat grey rather than a themed colour: this renderer has no
-/// BuildContext at builder level, and a hard-coded neutral reads acceptably on
-/// both light and dark backgrounds.
-const _tableBorderColor = Color(0xFFD4D4D8);
+/// Border colour for table cells: [TiptapRenderColors.tableBorder] (the
+/// renderer has no BuildContext at builder level).
+Color get _tableBorderColor => currentRenderColors.tableBorder;
 
 const _tableCellPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 6);
 
 /// Background for header cells, distinguishing them from body cells.
-const _tableHeaderBackground = Color(0xFFF4F4F5);
+Color get _tableHeaderBackground => currentRenderColors.tableHeaderBackground;
 
 // -----------------------------------------------------------------------------
 // Table

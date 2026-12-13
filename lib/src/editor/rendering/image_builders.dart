@@ -303,8 +303,10 @@ Widget _buildBlockquote(
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Container(
-      decoration: const BoxDecoration(
-        border: Border(left: BorderSide(color: Color(0xFFBDBDBD), width: 3)),
+      decoration: BoxDecoration(
+        border: Border(
+            left: BorderSide(
+                color: currentRenderColors.blockquoteBar, width: 3)),
       ),
       padding: const EdgeInsets.only(left: 16),
       child: Column(
@@ -344,7 +346,7 @@ Widget _buildCodeBlock(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F5F5),
+        color: currentRenderColors.codeBlockBackground,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -355,9 +357,9 @@ Widget _buildCodeBlock(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 language,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: Color(0xFF9E9E9E),
+                  color: currentRenderColors.codeBlockLanguage,
                   fontFamily: 'monospace',
                 ),
               ),
@@ -366,11 +368,11 @@ Widget _buildCodeBlock(
             scrollDirection: Axis.horizontal,
             child: SelectableText(
               buffer.toString(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 14,
                 height: 1.5,
-                color: Color(0xFF37474F),
+                color: currentRenderColors.codeBlockText,
               ),
             ),
           ),
@@ -389,8 +391,8 @@ Widget _buildHorizontalRule(
   Widget Function(AnnotatedNode) childBuilder,
   PositionRegistry? registry,
 ) {
-  return const Padding(
-    padding: EdgeInsets.symmetric(vertical: 16),
-    child: Divider(thickness: 1, color: Color(0xFFE0E0E0)),
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 16),
+    child: Divider(thickness: 1, color: currentRenderColors.horizontalRule),
   );
 }

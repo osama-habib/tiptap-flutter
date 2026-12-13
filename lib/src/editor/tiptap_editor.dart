@@ -69,6 +69,7 @@ import 'input/block_text_extractor.dart';
 import 'input/text_input_handler.dart';
 import 'input/typing_latency_tracker.dart';
 import 'rendering/document_renderer.dart';
+import 'rendering/render_colors.dart';
 import 'selection/position_registry.dart';
 import 'selection/selection_overlay_controls.dart';
 import 'selection/selection_painter.dart';
@@ -125,6 +126,10 @@ class TiptapEditor extends StatefulWidget {
   /// inline marks derive from the result. When null, the default is used.
   final TextStyle? baseTextStyle;
 
+  /// Colours for links, code, quotes, rules, tables and image placeholders
+  /// (a dark theme passes its own). Null keeps the original fixed colours.
+  final TiptapRenderColors? renderColors;
+
   /// How dragging the document affects the keyboard, forwarded to the content
   /// [SingleChildScrollView].
   ///
@@ -150,6 +155,7 @@ class TiptapEditor extends StatefulWidget {
     this.errorBuilder,
     this.selectionToolbarBuilder,
     this.baseTextStyle,
+    this.renderColors,
   });
 
   @override
@@ -1265,6 +1271,7 @@ class _TiptapEditorState extends State<TiptapEditor> {
                 doc: _editorState!.doc!,
                 positionRegistry: _positionRegistry,
                 baseTextStyle: widget.baseTextStyle,
+                renderColors: widget.renderColors,
               ),
             ),
 

@@ -38,6 +38,7 @@ import '../selection/position_registry.dart';
 import 'node_renderer_registry.dart';
 import 'node_types.dart';
 import 'text_span_builder.dart';
+import 'render_colors.dart';
 
 part 'node_builders.dart';
 part 'image_builders.dart';
@@ -68,12 +69,17 @@ class DocumentRenderer extends StatefulWidget {
   /// merged result, so one style drives the whole document's typography.
   final TextStyle? baseTextStyle;
 
+  /// Colours for links, code, quotes, rules, tables and image placeholders.
+  /// Null keeps the renderer's original fixed colours.
+  final TiptapRenderColors? renderColors;
+
   const DocumentRenderer({
     super.key,
     required this.doc,
     this.positionRegistry,
     this.registry,
     this.baseTextStyle,
+    this.renderColors,
   });
 
   @override
@@ -93,6 +99,7 @@ class _DocumentRendererState extends State<DocumentRenderer> {
     // read. Set at the top of build and consumed during the same synchronous
     // node walk below, so concurrent editors with different styles don't race.
     _baseTextStyle = _defaultBaseTextStyle.merge(widget.baseTextStyle);
+    currentRenderColors = widget.renderColors ?? const TiptapRenderColors();
 
     /// Clear before rebuilding so stale entries from previous renders don't
     /// persist.

@@ -50,6 +50,7 @@ export 'src/editor/tiptap_toolbar.dart' show TiptapToolbar, ImageInsertResult;
 export 'src/editor/performance_overlay.dart';
 
 export 'src/editor/rendering/node_renderer_registry.dart';
+export 'src/editor/rendering/render_colors.dart' show TiptapRenderColors;
 
 // Rendering vocabulary — node type, mark type, and attribute key constants
 // the renderer dispatches on (NodeType, MarkType, NodeAttr, MarkAttr).

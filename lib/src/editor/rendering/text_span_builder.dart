@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../../engine/protocol_types.dart';
 import '../selection/position_registry.dart';
 import 'node_types.dart';
+import 'render_colors.dart';
 
 /// The result of building a text span tree from inline content nodes.
 ///
@@ -159,19 +160,19 @@ TextStyle _resolveMarkStyles(List<MarkData>? marks, TextStyle baseStyle) {
         style = style.copyWith(
           fontFamily: 'monospace',
           fontSize: (style.fontSize ?? 14) * 0.9,
-          backgroundColor: const Color(0x1A000000),
+          backgroundColor: currentRenderColors.inlineCodeBackground,
           letterSpacing: -0.5,
         );
         break;
 
       case MarkType.link:
         style = style.copyWith(
-          color: const Color(0xFF1A73E8),
+          color: currentRenderColors.link,
           decoration: _addDecoration(
             style.decoration,
             TextDecoration.underline,
           ),
-          decorationColor: const Color(0xFF1A73E8),
+          decorationColor: currentRenderColors.link,
         );
         break;
 

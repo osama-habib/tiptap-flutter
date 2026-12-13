@@ -30,13 +30,14 @@ Widget _buildImage(
       child: Container(
         height: 100,
         decoration: BoxDecoration(
-          color: const Color(0xFFF5F5F5),
+          color: currentRenderColors.imagePlaceholderBackground,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: const Center(
+        child: Center(
           child: Text(
             'Image: no src',
-            style: TextStyle(color: Color(0xFF9E9E9E), fontSize: 12),
+            style: TextStyle(
+                color: currentRenderColors.imagePlaceholderText, fontSize: 12),
           ),
         ),
       ),
@@ -56,9 +57,9 @@ Widget _buildImage(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: Color(0xFF757575),
+                color: currentRenderColors.imageCaption,
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -114,13 +115,14 @@ Widget _buildImageErrorPlaceholder(String? alt) {
   return Container(
     height: 100,
     decoration: BoxDecoration(
-      color: const Color(0xFFF5F5F5),
+      color: currentRenderColors.imagePlaceholderBackground,
       borderRadius: BorderRadius.circular(8),
     ),
     child: Center(
       child: Text(
         alt ?? 'Failed to load image',
-        style: const TextStyle(color: Color(0xFF9E9E9E), fontSize: 12),
+        style: TextStyle(
+            color: currentRenderColors.imagePlaceholderText, fontSize: 12),
       ),
     ),
   );
